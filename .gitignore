@@ -1,5 +1,6 @@
 .DS_Store
 node_modules
+dist/
 *.log
 
 .idea/
@@ -8,3 +9,7 @@ node_modules
 .vscode
 coverage/
 .trae/specs
+
+.env
+.env.*
+!.env.example

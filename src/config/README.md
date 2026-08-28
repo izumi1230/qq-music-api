@@ -69,3 +69,9 @@ interface AppConfig {
 - **文件命名**：使用全小写中划线分隔（`kebab-case`），例如 `server-config.ts` -> `server.ts`（若按模块拆分）。但重构后统一在 `manager.ts` 与 `schema.ts` 中处理。
 - **变量/属性命名**：统一使用小驼峰（`camelCase`）。
 - **存放路径**：所有全局应用级配置均存放在 `src/config/` 下，业务代码只能从 `src/config/index.ts` 导入 `config` 实例，禁止自行读取环境变量或硬编码魔术字符串。
+
+### 4. QQ Music 登录配置
+- 仅在服务端设置 `QQ_MUSIC_COOKIE`；Cookie 不应提交到仓库、通过 API 返回，或暴露给浏览器。
+- 可选设置 `QQ_MUSIC_LOGIN_UIN`。它优先于从 Cookie 中解析的 `uin`。
+- `ConfigManager` 负责读取、校验和脱敏这些值。业务模块应从 `src/config` 导入 `userInfo`，而不是直接访问 `process.env`。
+- 未配置 Cookie 或 UIN 时，依赖登录状态的播放接口会明确返回配置错误，不会伪造 `uin=0`。

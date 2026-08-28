@@ -1,17 +1,47 @@
 import { AppConfig } from './schema';
 
-const defaultCookie: string = '';
-const cookieList: string[] = defaultCookie ? defaultCookie.split('; ') : [];
-const cookieObject: Record<string, string> = {};
+export const QQ_MUSIC_COOKIE_ENV = 'QQ_MUSIC_COOKIE';
+export const QQ_MUSIC_LOGIN_UIN_ENV = 'QQ_MUSIC_LOGIN_UIN';
 
-if (cookieList.length) {
-  cookieList.forEach((cookie: string) => {
-    const arr = cookie.split('=');
-    const key = arr[0];
-    const value = arr[1];
-    cookieObject[key] = value;
-  });
+export function createUserConfig(cookie = '', loginUin = ''): AppConfig['user'] {
+  const cookieList = cookie
+    ? cookie
+        .split(';')
+        .map((item) => item.trim())
+        .filter(Boolean)
+    : [];
+  const cookieObject: Record<string, string> = {};
+
+  for (const item of cookieList) {
+    const separatorIndex = item.indexOf('=');
+    if (separatorIndex <= 0) {
+      continue;
+    }
+    cookieObject[item.slice(0, separatorIndex)] = item.slice(separatorIndex + 1);
+  }
+
+  const parsedUin = cookieObject.uin || '';
+  const uin = loginUin || parsedUin;
+
+  return {
+    loginUin,
+    cookie,
+    uin,
+    cookieList,
+    cookieObject,
+  };
 }
+
+export function readUserConfigFromRuntime(
+  overrides: Partial<AppConfig['user']> = {},
+): AppConfig['user'] {
+  return createUserConfig(
+    overrides.cookie ?? process.env[QQ_MUSIC_COOKIE_ENV] ?? '',
+    overrides.loginUin ?? process.env[QQ_MUSIC_LOGIN_UIN_ENV] ?? '',
+  );
+}
+
+const user = readUserConfigFromRuntime();
 
 export const defaultConfig: Partial<AppConfig> = {
   server: {
@@ -45,7 +75,7 @@ export const defaultConfig: Partial<AppConfig> = {
     commonParams: {
       g_tk: 1124214810,
       get loginUin() {
-        return cookieObject.uin || '0';
+        return user.uin || '0';
       },
       hostUin: 0,
       inCharset: 'utf8',
@@ -64,11 +94,5 @@ export const defaultConfig: Partial<AppConfig> = {
       prefix: 'playlistinfoCallback',
     },
   },
-  user: {
-    loginUin: '',
-    cookie: defaultCookie,
-    uin: cookieObject.uin || '',
-    cookieList,
-    cookieObject,
-  },
+  user,
 };

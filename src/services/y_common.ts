@@ -1,7 +1,6 @@
 import { AxiosRequestConfig } from 'axios';
 import { apiConfig, requestConfig } from '../config';
 import { BaseYCommonParams } from '../types/core/request';
-import { logger } from '../util/logger';
 import request from '../util/request';
 
 export default ({
@@ -18,6 +17,5 @@ export default ({
       ...options.headers,
     },
   });
-  logger.debug(url, { opts });
   return request(url, method, opts);
 };

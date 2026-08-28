@@ -44,7 +44,13 @@
 
 ### 支持自定义设置cookie
 
-!> 2020-01-23 新增, 只需要配置 `config/user-info.js` 中的 `cookies` 字段就会在发送请求时带上你的 `cookies`。
+在启动服务的服务器环境中设置 `QQ_MUSIC_COOKIE`，服务向 QQ Music 发起请求时会自动携带该 Cookie。Cookie 仅保存在服务端，不应提交到仓库、写入前端配置或由浏览器传入。
+
+可选设置 `QQ_MUSIC_LOGIN_UIN`，用于覆盖或补充 Cookie 中的 `uin`：
+
+```bash
+QQ_MUSIC_COOKIE='uin=123456; p_skey=...' QQ_MUSIC_LOGIN_UIN=123456 npm start
+```
 
 #### 格式化自定义的 cookie
 
@@ -58,20 +64,18 @@
 
 !> 目前只支持用户自己从 *QQ音乐* 获取获取 `Cookie`, 如何获取 `Cookie`, 登录 `QQ音乐`, 然后 `F12`, 找到 `Network`, 随便找一个获取数据的接口, 复制接口中 `request headers` 中的 `Cookie` 即可。
 
-接口说明: 调用此接口, 可获取自己在 `config/user-info.js` 配置的 `Cookie` 被格式化的结果
+接口说明：调用此接口可获取服务器端 Cookie 的脱敏状态信息；不会返回真实 Cookie。
 
 配置信息如下:
 
-```
-const userInfo = {
-	loginUin: 'qq号码',
-	cookie: '',
-}
+```bash
+QQ_MUSIC_COOKIE='uin=123456; p_skey=...'
+QQ_MUSIC_LOGIN_UIN=123456
 ```
 
-接口地址: `/getCookie`
+接口地址: `/user/getCookie`
 
-调用例子: `/getCookie`
+调用例子: `/user/getCookie`
 
 示例截图:
 

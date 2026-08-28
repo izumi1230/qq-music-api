@@ -1,5 +1,6 @@
 import axios, { AxiosRequestConfig, AxiosResponse, Method, ResponseType } from 'axios';
 import { requestConfig } from '../config';
+import { getOutboundCookie } from './cookie';
 import { logger } from './logger';
 import { summarizeValue } from './observability';
 
@@ -34,10 +35,17 @@ function request<T = unknown>(
   }
 
   const axiosMethod = method.toLowerCase() as Method;
+  const headers: AxiosRequestConfig['headers'] = { ...options.headers };
+  const cookie = getOutboundCookie();
+  if (cookie && !headers.Cookie && !headers.cookie) {
+    headers.Cookie = cookie;
+  }
+
   const requestConfigOptions: AxiosRequestConfig = {
     ...options,
     url: baseURL,
     method: axiosMethod,
+    headers,
   };
 
   logger.debug('upstream.requesting', {

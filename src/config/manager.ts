@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { logger } from '../util/logger';
-import { defaultConfig } from './default';
+import { defaultConfig, readUserConfigFromRuntime } from './default';
 import { AppConfig, AppConfigSchema } from './schema';
 
 export class ConfigManager {
@@ -29,16 +29,30 @@ export class ConfigManager {
     if (this.isLoaded) return; // 避免重复加载，实现按需加载和缓存机制
 
     try {
+      const user = readUserConfigFromRuntime(externalConfig.user);
       const mergedConfig = {
-        ...this.config,
+        ...defaultConfig,
         ...externalConfig,
+        api: {
+          ...defaultConfig.api,
+          ...externalConfig.api,
+          commonParams: {
+            ...defaultConfig.api?.commonParams,
+            ...externalConfig.api?.commonParams,
+            loginUin: user.uin || '0',
+          },
+        },
+        user,
       };
 
       // 通过 Zod 强制进行类型与结构校验
       this.config = AppConfigSchema.parse(mergedConfig);
       this.isLoaded = true;
 
-      logger.info('[ConfigManager] Config loaded and validated successfully.');
+      logger.info('[ConfigManager] Config loaded and validated successfully.', {
+        cookieConfigured: Boolean(user.cookie),
+        uinConfigured: Boolean(user.uin || user.loginUin),
+      });
     } catch (error) {
       logger.error('[ConfigManager] Configuration validation failed:', error);
       process.exit(1); // 配置加载失败时终止启动
@@ -119,7 +133,7 @@ export class ConfigManager {
         ...conf.user,
         cookie: conf.user.cookie ? '*** MASKED ***' : '',
         cookieList: conf.user.cookieList?.length ? ['*** MASKED ***'] : [],
-        cookieObject: conf.user.cookieObject ? { '***': 'MASKED' } : {},
+        cookieObject: Object.keys(conf.user.cookieObject || {}).length ? { '***': 'MASKED' } : {},
       },
     };
   }

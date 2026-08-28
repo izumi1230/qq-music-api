@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { exec } from 'node:child_process';
 import path from 'node:path';
 import chalk from 'chalk';
@@ -13,7 +14,6 @@ import {
 } from './config/apiExplorer';
 import cors from './middlewares/koa-cors';
 import router from './routes/router';
-import cookie from './util/cookie';
 import { logger, loggerState } from './util/logger';
 import { autoOpenExplorer } from './util/openExplorer';
 import './util/colors';
@@ -37,7 +37,7 @@ logger.info(chalk.green('\n🥳🎉 We had supported config the user cookies. \n
 if (!(userInfo.loginUin || userInfo.uin)) {
   logger.info(
     chalk.yellow(
-      `😔 The configuration ${chalk.red('loginUin')} or your ${chalk.red('cookie')} in file ${chalk.green('config/user-info')} has not configured. \n`,
+      `😔 QQ Music ${chalk.red('loginUin')} is not configured. Set ${chalk.green('QQ_MUSIC_COOKIE')} or ${chalk.green('QQ_MUSIC_LOGIN_UIN')}. \n`,
     ),
   );
 }
@@ -45,7 +45,7 @@ if (!(userInfo.loginUin || userInfo.uin)) {
 if (!userInfo.cookie) {
   logger.info(
     chalk.yellow(
-      `😔 The configuration ${chalk.red('cookie')} in file ${chalk.green('config/user-info')} has not configured. \n`,
+      `😔 QQ Music ${chalk.red('cookie')} is not configured. Set ${chalk.green('QQ_MUSIC_COOKIE')} on the server. \n`,
     ),
   );
 }
@@ -68,7 +68,6 @@ if (!isTestEnv) {
 }
 
 app.use(bodyParser());
-app.use(cookie());
 app.use(async (ctx: Koa.Context, next: Koa.Next) => {
   if (isExplorerDebugRequest(ctx.path)) {
     logExplorerRequestDebug('request-enter', {

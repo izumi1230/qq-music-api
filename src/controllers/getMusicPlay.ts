@@ -9,8 +9,8 @@ import get from 'lodash.get';
 import { _guid, userInfo } from '../config';
 
 export default async (ctx: Context) => {
-  const uin = userInfo.uin || '0';
-  const songmid = `${(ctx.query as Record<string, unknown>).songmid}`;
+  const rawSongmid = (ctx.query as Record<string, unknown>).songmid;
+  const songmid = `${Array.isArray(rawSongmid) ? rawSongmid[0] : rawSongmid || ''}`;
   // response data only need play url value (all play)
   const justPlayUrl = ((ctx.query as Record<string, unknown>).resType || 'play') === 'play';
   const guid = _guid ? `${_guid}` : '1429839143';
@@ -37,20 +37,34 @@ export default async (ctx: Context) => {
       e: '.flac',
     },
   };
+
+  if (!songmid || songmid === 'undefined') {
+    ctx.status = 400;
+    ctx.body = {
+      data: {
+        message: 'no songmid',
+      },
+    };
+    return;
+  }
+
+  const uin = userInfo.uin || userInfo.loginUin;
+  if (!userInfo.cookie || !uin) {
+    ctx.status = 503;
+    ctx.body = {
+      data: {
+        code: 503,
+        message: 'QQ Music login is not configured. Set QQ_MUSIC_COOKIE on the server.',
+      },
+    };
+    return;
+  }
+
   const songmidList = songmid.split(',');
   const qualityKey = quality as keyof typeof fileType;
   const fileInfo = fileType[qualityKey];
   const file = songmidList.map((_) => `${fileInfo.s}${_}${mediaId || _}${fileInfo.e}`);
   const data = {
-    // req: {
-    // 	module: 'CDN.SrfCdnDispatchServer',
-    // 	method: 'GetCdnDispatch',
-    // 	param: {
-    // 		guid,
-    // 		calltype: 0,
-    // 		userip: '',
-    // 	},
-    // },
     req_0: {
       module: 'vkey.GetVkeyServer',
       method: 'CgiGetVkey',
@@ -83,37 +97,28 @@ export default async (ctx: Context) => {
     option: {},
   };
 
-  if (songmid) {
-    await UCommon(props)
-      .then((res: { data: any }) => {
-        const response = res.data;
-        const domain =
-          get(response, 'req_0.data.sip', []).find((i: string) => !i.startsWith('http://ws')) ||
-          get(response, 'req_0.data.sip[0]');
+  await UCommon(props)
+    .then((res: { data: any }) => {
+      const response = res.data;
+      const domain =
+        get(response, 'req_0.data.sip', []).find((i: string) => !i.startsWith('http://ws')) ||
+        get(response, 'req_0.data.sip[0]');
 
-        const playUrl: Record<string, { url: string; error: string | boolean }> = {};
-        get(response, 'req_0.data.midurlinfo', []).forEach(
-          (item: { songmid: string; purl: string }) => {
-            playUrl[item.songmid] = {
-              url: item.purl ? `${domain}${item.purl}` : '',
-              error: !item.purl && '暂无播放链接',
-            };
-          },
-        );
-        response.playUrl = playUrl;
-        ctx.body = {
-          data: justPlayUrl ? { playUrl } : response,
-        };
-      })
-      .catch((error: unknown) => {
-        throw error;
-      });
-  } else {
-    ctx.status = 400;
-    ctx.body = {
-      data: {
-        message: 'no songmid',
-      },
-    };
-  }
+      const playUrl: Record<string, { url: string; error: string | boolean }> = {};
+      get(response, 'req_0.data.midurlinfo', []).forEach(
+        (item: { songmid: string; purl: string }) => {
+          playUrl[item.songmid] = {
+            url: item.purl ? `${domain}${item.purl}` : '',
+            error: !item.purl && '暂无播放链接',
+          };
+        },
+      );
+      response.playUrl = playUrl;
+      ctx.body = {
+        data: justPlayUrl ? { playUrl } : response,
+      };
+    })
+    .catch((error: unknown) => {
+      throw error;
+    });
 };
