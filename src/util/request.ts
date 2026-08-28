@@ -6,6 +6,11 @@ import { summarizeValue } from './observability';
 
 require('../util/colors');
 
+export interface QQRequestSecurityOptions {
+  credentials?: 'context' | 'omit';
+  sensitive?: boolean;
+}
+
 // `withCredentials` 表示跨域请求时是否需要使用凭证
 axios.defaults.withCredentials = requestConfig.withCredentials;
 axios.defaults.timeout = requestConfig.timeout;
@@ -17,6 +22,7 @@ function request<T = unknown>(
   method: string,
   options: AxiosRequestConfig = {},
   isUUrl = 'c',
+  security: QQRequestSecurityOptions = {},
 ): Promise<AxiosResponse<T>> {
   let baseURL = '';
   switch (isUUrl) {
@@ -36,9 +42,11 @@ function request<T = unknown>(
 
   const axiosMethod = method.toLowerCase() as Method;
   const headers: AxiosRequestConfig['headers'] = { ...options.headers };
-  const cookie = getOutboundCookie();
-  if (cookie && !headers.Cookie && !headers.cookie) {
-    headers.Cookie = cookie;
+  if (security.credentials !== 'omit') {
+    const cookie = getOutboundCookie();
+    if (cookie && !headers.Cookie && !headers.cookie) {
+      headers.Cookie = cookie;
+    }
   }
 
   const requestConfigOptions: AxiosRequestConfig = {
@@ -50,9 +58,9 @@ function request<T = unknown>(
 
   logger.debug('upstream.requesting', {
     scope: 'request',
-    url: baseURL,
+    url: security.sensitive ? '[REDACTED]' : baseURL,
     method: axiosMethod,
-    params: summarizeValue(options.params),
+    params: security.sensitive ? '[REDACTED]' : summarizeValue(options.params),
   });
 
   return axios(requestConfigOptions).then(
@@ -62,19 +70,19 @@ function request<T = unknown>(
       }
       logger.debug('upstream.succeeded', {
         scope: 'request',
-        url: baseURL,
+        url: security.sensitive ? '[REDACTED]' : baseURL,
         method: axiosMethod,
         status: response.status,
-        result: summarizeValue(response.data),
+        result: security.sensitive ? '[REDACTED]' : summarizeValue(response.data),
       });
       return response;
     },
     (error: unknown) => {
       logger.error('upstream.failed', {
         scope: 'request',
-        url: baseURL,
+        url: security.sensitive ? '[REDACTED]' : baseURL,
         method: axiosMethod,
-        error: summarizeValue(error),
+        error: security.sensitive ? 'Sensitive upstream request failed' : summarizeValue(error),
       });
       throw error;
     },

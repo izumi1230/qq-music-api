@@ -13,9 +13,11 @@ import {
   apiExplorerMetadata,
 } from './config/apiExplorer';
 import cors from './middlewares/koa-cors';
+import qqSessionCredentials from './middlewares/qqSessionCredentials';
 import router from './routes/router';
 import { logger, loggerState } from './util/logger';
 import { autoOpenExplorer } from './util/openExplorer';
+import { sanitizeRequestUrl } from './util/sanitizeUrl';
 import './util/colors';
 import pkg from '../package.json';
 import { serverConfig, userInfo } from './config';
@@ -68,6 +70,7 @@ if (!isTestEnv) {
 }
 
 app.use(bodyParser());
+app.use(qqSessionCredentials);
 app.use(async (ctx: Koa.Context, next: Koa.Next) => {
   if (isExplorerDebugRequest(ctx.path)) {
     logExplorerRequestDebug('request-enter', {
@@ -125,7 +128,7 @@ app.use(async (ctx: Koa.Context, next: Koa.Next) => {
   const requestStartAt = Date.now();
   await next();
   const rt = ctx.response.get('X-Response-Time');
-  const sanitizedUrl = encodeURI(ctx.url).replace(/%0D|%0A/gi, '');
+  const sanitizedUrl = encodeURI(sanitizeRequestUrl(ctx.url)).replace(/%0D|%0A/gi, '');
 
   if (isExplorerDebugRequest(ctx.path)) {
     logExplorerRequestDebug('request-summary', {

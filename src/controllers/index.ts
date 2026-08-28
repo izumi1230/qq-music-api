@@ -32,6 +32,8 @@ import getSongListDetail from './getSongListDetail';
 import getSongLists from './getSongLists';
 import getTicketInfo from './getTicketInfo';
 import getTopLists from './getTopLists';
+import { checkQQLoginQr, createQQLoginQr, getQQAccount, logoutQQ } from './qqLogin';
+import { getQQPrivatePlaylistDetail, getQQPrivatePlaylists } from './qqPlaylist';
 
 const { get: getCookie, set: setCookie } = cookies;
 
@@ -70,4 +72,13 @@ export default {
   getRanks: withControllerLogging('getRanks', getRanks),
   getTicketInfo: withControllerLogging('getTicketInfo', getTicketInfo),
   getImageUrl: withControllerLogging('getImageUrl', getImageUrl),
+  createQQLoginQr: withControllerLogging('createQQLoginQr', createQQLoginQr),
+  checkQQLoginQr: withControllerLogging('checkQQLoginQr', checkQQLoginQr),
+  logoutQQ: withControllerLogging('logoutQQ', logoutQQ),
+  getQQAccount: withControllerLogging('getQQAccount', getQQAccount),
+  getQQPrivatePlaylists: withControllerLogging('getQQPrivatePlaylists', getQQPrivatePlaylists),
+  getQQPrivatePlaylistDetail: withControllerLogging(
+    'getQQPrivatePlaylistDetail',
+    getQQPrivatePlaylistDetail,
+  ),
 };

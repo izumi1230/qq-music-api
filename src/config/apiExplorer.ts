@@ -81,6 +81,17 @@ export const extractRouteParams = (routePath: string): ApiExplorerField[] => {
 export const apiExplorerBaseRoutes: ApiExplorerBaseRoute[] = [
   { name: 'getCookie', method: 'GET', routePath: '/user/getCookie', category: 'User' },
   { name: 'setCookie', method: 'GET', routePath: '/user/setCookie', category: 'User' },
+  { name: 'createQQLoginQr', method: 'GET', routePath: '/qq/login/qr', category: 'User' },
+  { name: 'checkQQLoginQr', method: 'GET', routePath: '/qq/login/check', category: 'User' },
+  { name: 'logoutQQ', method: 'POST', routePath: '/qq/logout', category: 'User' },
+  { name: 'getQQAccount', method: 'GET', routePath: '/qq/account', category: 'User' },
+  { name: 'getQQPrivatePlaylists', method: 'GET', routePath: '/qq/playlists', category: 'User' },
+  {
+    name: 'getQQPrivatePlaylistDetail',
+    method: 'GET',
+    routePath: '/qq/playlist/:id',
+    category: 'User',
+  },
   { name: 'getDownloadQQMusic', method: 'GET', routePath: '/downloadQQMusic', category: 'Song' },
   { name: 'getHotkey', method: 'GET', routePath: '/getHotkey', category: 'Search' },
   {
@@ -232,6 +243,55 @@ export const apiExplorerOverrides: Record<string, Partial<ApiExplorerEndpoint>> 
   },
   setCookie: {
     description: 'Attempt to update cookie dynamically. Disabled by default for security.',
+  },
+  createQQLoginQr: {
+    description: 'Create a server-side QQ Music QR login session.',
+  },
+  checkQQLoginQr: {
+    description: 'Poll a QQ Music QR login session without exposing credentials.',
+    queryParams: [
+      {
+        key: 'sessionId',
+        label: 'Session ID',
+        required: true,
+        description: 'Opaque server-side QQ login session identifier.',
+      },
+    ],
+  },
+  logoutQQ: {
+    description: 'Invalidate a server-side QQ Music login session.',
+    bodyDescription: 'JSON body containing the opaque session identifier.',
+    bodyExample: { sessionId: '' },
+  },
+  getQQAccount: {
+    description: 'Get the non-sensitive account profile for a QQ login session.',
+    queryParams: [
+      {
+        key: 'sessionId',
+        label: 'Session ID',
+        required: true,
+      },
+    ],
+  },
+  getQQPrivatePlaylists: {
+    description: 'Get private playlists for the authenticated QQ Music account.',
+    queryParams: [
+      {
+        key: 'sessionId',
+        label: 'Session ID',
+        required: true,
+      },
+    ],
+  },
+  getQQPrivatePlaylistDetail: {
+    description: 'Get a private QQ Music playlist using a server-side login session.',
+    queryParams: [
+      {
+        key: 'sessionId',
+        label: 'Session ID',
+        required: true,
+      },
+    ],
   },
   getDownloadQQMusic: {
     description: 'Get download URL information for QQ Music.',

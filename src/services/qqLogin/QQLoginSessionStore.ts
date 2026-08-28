@@ -9,6 +9,7 @@ import type {
 } from './types';
 
 export const DEFAULT_QQ_LOGIN_SESSION_TTL_MS = 5 * 60_000;
+export const DEFAULT_QQ_ACCOUNT_SESSION_TTL_MS = 24 * 60 * 60_000;
 
 export class QQLoginSessionStore {
   private readonly sessions = new Map<string, QQLoginSessionRecord>();
@@ -16,6 +17,7 @@ export class QQLoginSessionStore {
   constructor(
     private readonly now: () => number = Date.now,
     private readonly ttlMs = DEFAULT_QQ_LOGIN_SESSION_TTL_MS,
+    private readonly accountTtlMs = DEFAULT_QQ_ACCOUNT_SESSION_TTL_MS,
   ) {}
 
   create(qrState: QQLoginQrState): QQLoginSession {
@@ -35,7 +37,7 @@ export class QQLoginSessionStore {
   get(sessionId: string): QQLoginSessionRecord | null {
     const record = this.sessions.get(sessionId);
     if (!record) return null;
-    if (record.expiresAt <= this.now() && record.status !== 'confirmed') {
+    if (record.expiresAt <= this.now() && record.status !== 'expired') {
       return this.updateStatus(sessionId, 'expired');
     }
     return record;
@@ -74,6 +76,7 @@ export class QQLoginSessionStore {
     record.profile = profile;
     record.credentials = credentials;
     record.qrState = undefined;
+    record.expiresAt = this.now() + this.accountTtlMs;
     return record;
   }
 

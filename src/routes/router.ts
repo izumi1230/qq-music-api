@@ -8,6 +8,14 @@ import context from '../controllers';
 router.get('/user/getCookie', context.getCookie);
 router.get('/user/setCookie', context.setCookie);
 
+// QQ login sessions and private music library
+router.get('/qq/login/qr', context.createQQLoginQr);
+router.get('/qq/login/check', context.checkQQLoginQr);
+router.post('/qq/logout', context.logoutQQ);
+router.get('/qq/account', context.getQQAccount);
+router.get('/qq/playlists', context.getQQPrivatePlaylists);
+router.get('/qq/playlist/:id', context.getQQPrivatePlaylistDetail);
+
 // downloadQQMusic
 router.get('/downloadQQMusic', context.getDownloadQQMusic);
 

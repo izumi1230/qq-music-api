@@ -17,6 +17,7 @@ import axios from 'axios';
 import { defaultConfig } from '../src/config/default';
 import { ConfigManager } from '../src/config/manager';
 import { logger } from '../src/util/logger';
+import { runWithQQCredentials } from '../src/util/qqCredentials';
 import request from '../src/util/request';
 
 const mockedAxios = axios as unknown as jest.Mock;
@@ -62,5 +63,33 @@ describe('outbound QQ Music Cookie', () => {
     );
     expect(JSON.stringify(debug.mock.calls)).not.toContain('secret-value');
     debug.mockRestore();
+  });
+
+  it('prefers a QR login session Cookie without changing the configured Cookie', async () => {
+    await runWithQQCredentials(
+      {
+        qqUin: '987654',
+        cookie: 'uin=o987654; qm_keyst=session-secret',
+      },
+      () => request('/test', 'get'),
+    );
+
+    expect(mockedAxios).toHaveBeenCalledWith(
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          Cookie: 'uin=o987654; qm_keyst=session-secret',
+        }),
+      }),
+    );
+
+    mockedAxios.mockClear();
+    await request('/test', 'get');
+    expect(mockedAxios).toHaveBeenCalledWith(
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          Cookie: 'uin=123456; p_skey=secret-value',
+        }),
+      }),
+    );
   });
 });

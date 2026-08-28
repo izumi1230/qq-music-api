@@ -8,6 +8,8 @@ type WrappedControllerHandler = (ctx: Context, next?: Next) => Promise<void>;
 const MAX_ARRAY_ITEMS = 3;
 const MAX_OBJECT_KEYS = 6;
 const MAX_STRING_LENGTH = 80;
+const SENSITIVE_KEY =
+  /^(cookie|cookieList|cookieObject|qm_keyst|qqmusic_key|login_key|qrsig|ptqrtoken|qrCode|sessionId|access_token|qqrefresh_token|psrf_.*)$/i;
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   Object.prototype.toString.call(value) === '[object Object]';
@@ -73,7 +75,10 @@ export const summarizeValue = (value: unknown, depth = 0): unknown => {
 
     const entries = keys
       .slice(0, MAX_OBJECT_KEYS)
-      .map((key) => [key, summarizeValue(value[key], depth + 1)]);
+      .map((key) => [
+        key,
+        SENSITIVE_KEY.test(key) ? '[REDACTED]' : summarizeValue(value[key], depth + 1),
+      ]);
     return Object.fromEntries(entries);
   }
 

@@ -6,7 +6,8 @@ const { UCommon } = services;
 // songmid=001yNIo41SJjuC,001wPuVc4ZiMhj
 import { Context } from 'koa';
 import get from 'lodash.get';
-import { _guid, userInfo } from '../config';
+import { _guid } from '../config';
+import { getOutboundCookie, getOutboundQQUin } from '../util/qqCredentials';
 
 export default async (ctx: Context) => {
   const rawSongmid = (ctx.query as Record<string, unknown>).songmid;
@@ -48,8 +49,8 @@ export default async (ctx: Context) => {
     return;
   }
 
-  const uin = userInfo.uin || userInfo.loginUin;
-  if (!userInfo.cookie || !uin) {
+  const uin = getOutboundQQUin();
+  if (!getOutboundCookie() || !uin) {
     ctx.status = 503;
     ctx.body = {
       data: {
