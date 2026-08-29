@@ -44,15 +44,30 @@ describe('QQPlaylistService', () => {
             list: [
               {
                 dissid: '789',
-                dissname: 'My Playlist',
-                logo: 'https://example.test/cover.jpg',
-                creator: { uin: '123456' },
+                title: 'My Playlist',
+                picurl: 'https://example.test/cover.jpg',
               },
             ],
           },
         },
       },
     } as any);
+    mockedSongListDetail.mockResolvedValueOnce({
+      status: 200,
+      body: {
+        response: {
+          code: 0,
+          subcode: 0,
+          cdlist: [
+            {
+              disstid: '789',
+              dissname: 'My Playlist',
+              songlist: [{ mid: 'song-a' }, { mid: 'song-b' }],
+            },
+          ],
+        },
+      },
+    });
 
     await expect(service.getUserPlaylists(sessionId)).resolves.toEqual([
       {
@@ -63,7 +78,7 @@ describe('QQPlaylistService', () => {
         name: 'My Playlist',
         coverUrl: 'https://example.test/cover.jpg',
         trackIds: [],
-        trackCount: 0,
+        trackCount: 2,
       },
     ]);
   });

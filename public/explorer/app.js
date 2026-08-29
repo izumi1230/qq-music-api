@@ -10,6 +10,9 @@
     requestPanels: document.getElementById('request-panels'),
     responseMeta: document.getElementById('response-meta'),
     responsePreview: document.getElementById('response-preview'),
+    qqLoginQr: document.getElementById('qq-login-qr'),
+    qqLoginQrImage: document.getElementById('qq-login-qr-image'),
+    qqLoginSessionId: document.getElementById('qq-login-session-id'),
     sendRequestButton: document.getElementById('send-request'),
     logMeta: document.getElementById('log-meta'),
     logSearchInput: document.getElementById('log-search-input'),
@@ -536,6 +539,26 @@
     elements.responseMeta.textContent = '发送请求后在这里查看最新结果';
     elements.responsePreview.classList.remove('error-text');
     elements.responsePreview.textContent = '等待请求...';
+    elements.qqLoginQr.classList.add('hidden');
+    elements.qqLoginQrImage.removeAttribute('src');
+    elements.qqLoginSessionId.textContent = '';
+  }
+
+  function renderQQLoginQr(value) {
+    const qrCode = value && typeof value.qrCode === 'string' ? value.qrCode : '';
+    const sessionId = value && typeof value.sessionId === 'string' ? value.sessionId : '';
+    const isLoginQr = qrCode.startsWith('data:image/png;base64,') && Boolean(sessionId);
+
+    if (!isLoginQr) {
+      elements.qqLoginQr.classList.add('hidden');
+      elements.qqLoginQrImage.removeAttribute('src');
+      elements.qqLoginSessionId.textContent = '';
+      return;
+    }
+
+    elements.qqLoginQrImage.src = qrCode;
+    elements.qqLoginSessionId.textContent = `sessionId: ${sessionId}`;
+    elements.qqLoginQr.classList.remove('hidden');
   }
 
   function buildEndpointOptionLabel(endpoint) {
@@ -1030,6 +1053,7 @@
       elements.responseMeta.textContent = `状态: ${response.status} | 耗时: ${duration}ms`;
       elements.responsePreview.classList.remove('error-text');
       elements.responsePreview.textContent = responsePreviewText;
+      renderQQLoginQr(parsedBody);
 
       updateLogEntry(logEntry.id, {
         status: response.status,

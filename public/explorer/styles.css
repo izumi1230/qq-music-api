@@ -393,6 +393,40 @@ select:disabled {
   word-break: break-word;
 }
 
+.qq-login-qr {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid #d9e3f5;
+  border-radius: 16px;
+  background: #f8fbff;
+  color: #41506f;
+  text-align: center;
+}
+
+.qq-login-qr p {
+  color: #172033;
+  font-weight: 600;
+}
+
+.qq-login-qr img {
+  width: min(240px, 100%);
+  aspect-ratio: 1;
+  padding: 10px;
+  border-radius: 12px;
+  background: #ffffff;
+  image-rendering: pixelated;
+}
+
+.qq-login-qr code {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: #667795;
+  font-size: 12px;
+}
+
 .endpoint-combobox-list {
   position: absolute;
   top: calc(100% + 10px);

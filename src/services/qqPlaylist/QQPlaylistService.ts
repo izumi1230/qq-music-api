@@ -56,11 +56,20 @@ export class QQPlaylistService {
           },
           'u',
         );
-        return extractPlaylistItems(response.data).map((item) =>
+        logUserPlaylistsUpstreamResponse(response.data);
+        const summaries = extractPlaylistItems(response.data).map((item) =>
           normalizePlaylistSummary(item, ownerId),
         );
-      } catch {
-        throw new Error('Failed to fetch QQ Music private playlists');
+        return Promise.all(
+          summaries.map(async (summary) => {
+            const { playlist } = await this.fetchPlaylist(sessionId, summary.sourceId);
+            return { ...summary, trackCount: playlist.trackCount };
+          }),
+        );
+      } catch (error) {
+        throw error instanceof Error
+          ? error
+          : new Error('Failed to fetch QQ Music private playlists');
       }
     });
   }
@@ -128,27 +137,10 @@ type UnknownRecord = Record<string, unknown>;
 
 function extractPlaylistItems(payload: UnknownRecord): UnknownRecord[] {
   const data = asRecord(payload.data);
-  const candidates = [
-    asRecord(data?.mydiss)?.list,
-    data?.mymusic,
-    data?.createdDissList,
-    data?.createdList,
-    asRecord(data?.creator)?.playlist,
-    asRecord(data?.creator)?.playlists,
-    data?.playlist,
-    data?.playlists,
-    asRecord(payload.mydiss)?.list,
-    payload.mymusic,
-    payload.createdDissList,
-    payload.createdList,
-    asRecord(payload.creator)?.playlist,
-    asRecord(payload.creator)?.playlists,
-    payload.playlist,
-    payload.playlists,
-  ];
-  const matched = candidates.find(Array.isArray);
-  if (!matched) throw new Error('QQ Music user playlist response is invalid');
-  return matched.filter(isRecord);
+  const list = asRecord(data?.mydiss)?.list;
+  if (!Array.isArray(list))
+    throw new Error('QQ Music user playlist response is missing data.mydiss.list');
+  return list.filter(isRecord);
 }
 
 function extractPlaylistDetail(payload: UnknownRecord): UnknownRecord | null {
@@ -159,9 +151,9 @@ function extractPlaylistDetail(payload: UnknownRecord): UnknownRecord | null {
 
 function normalizePlaylistSummary(item: UnknownRecord, ownerId: string): QQPrivatePlaylist {
   const sourceId = optionalString(item.dissid);
-  const name = optionalString(item.dissname);
+  const name = optionalString(item.title);
   if (!sourceId || !name) {
-    throw new Error('QQ Music playlist summary is missing dissid or dissname');
+    throw new Error('QQ Music playlist summary is missing dissid or title');
   }
   return {
     id: `qq:${sourceId}`,
@@ -169,7 +161,7 @@ function normalizePlaylistSummary(item: UnknownRecord, ownerId: string): QQPriva
     sourceId,
     ownerId,
     name,
-    ...(optionalString(item.logo) ? { coverUrl: optionalString(item.logo) } : {}),
+    ...(optionalString(item.picurl) ? { coverUrl: optionalString(item.picurl) } : {}),
     trackIds: [],
     trackCount: 0,
   };
@@ -303,6 +295,41 @@ function logPlaylistUpstreamResponse(payload: unknown): void {
         }
       : undefined,
   });
+}
+
+function logUserPlaylistsUpstreamResponse(payload: unknown): void {
+  if (!QQ_PLAYLIST_DEBUG_ENABLED) return;
+
+  const record = asRecord(payload);
+  const data = asRecord(record?.data);
+  const mydiss = asRecord(data?.mydiss);
+  const candidates = {
+    mydissList: arrayValue(mydiss?.list),
+    mymusic: arrayValue(data?.mymusic),
+  };
+  console.info('[QQ PLAYLIST DEBUG] user playlists upstream response', {
+    responseType: payload === null ? 'null' : Array.isArray(payload) ? 'array' : typeof payload,
+    topLevelFields: record ? Object.keys(record) : [],
+    dataFields: data ? Object.keys(data) : [],
+    mydissFields: mydiss ? Object.keys(mydiss) : [],
+    candidateArrayShapes: Object.fromEntries(
+      Object.entries(candidates).map(([key, value]) => [
+        key,
+        { length: value.length, firstItemFields: Object.keys(asRecord(value[0]) || {}) },
+      ]),
+    ),
+  });
+  console.info(
+    '[QQ PLAYLIST DEBUG] user playlist candidate first-item fields',
+    JSON.stringify(
+      Object.fromEntries(
+        Object.entries(candidates).map(([key, value]) => [
+          key,
+          Object.keys(asRecord(value[0]) || {}),
+        ]),
+      ),
+    ),
+  );
 }
 
 export const qqPlaylistService = new QQPlaylistService();
