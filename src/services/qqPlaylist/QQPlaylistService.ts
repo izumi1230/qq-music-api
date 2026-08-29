@@ -20,7 +20,7 @@ export class QQPlaylistService {
   constructor(private readonly store: QQLoginSessionStore = qqLoginSessionStore) {}
 
   async getUserPlaylists(sessionId: string): Promise<QQPrivatePlaylist[]> {
-    const { credentials, ownerId } = this.requireCredentials(sessionId);
+    const { credentials, ownerId } = await this.requireCredentials(sessionId);
     return runWithQQCredentials(credentials, async () => {
       try {
         const response = await request<Record<string, unknown>>(
@@ -42,7 +42,7 @@ export class QQPlaylistService {
   }
 
   async getPlaylistDetail(sessionId: string, sourceId: string): Promise<QQPrivatePlaylist> {
-    const { credentials, ownerId } = this.requireCredentials(sessionId);
+    const { credentials, ownerId } = await this.requireCredentials(sessionId);
     if (!sourceId.trim()) throw new Error('QQ Music playlist id is required');
 
     return runWithQQCredentials(credentials, async () => {
@@ -60,9 +60,9 @@ export class QQPlaylistService {
     });
   }
 
-  private requireCredentials(sessionId: string) {
-    const session = this.store.get(sessionId);
-    const credentials = this.store.getCredentials(sessionId);
+  private async requireCredentials(sessionId: string) {
+    const session = await this.store.get(sessionId);
+    const credentials = await this.store.getCredentials(sessionId);
     if (!session || session.status !== 'confirmed' || !credentials) {
       throw new QQLoginSessionError('QQ login session is invalid');
     }

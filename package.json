@@ -48,6 +48,7 @@
     }
   },
   "dependencies": {
+    "@upstash/redis": "^1.38.3",
     "axios": "^1.13.6",
     "dotenv": "^17.4.2",
     "koa": "^2.16.4",

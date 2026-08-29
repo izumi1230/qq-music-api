@@ -12,8 +12,8 @@ import app from '../src/app';
 import { qqLoginSessionStore } from '../src/services/qqLogin/QQLoginSessionStore';
 
 describe('QQ session playback credentials', () => {
-  beforeEach(() => {
-    qqLoginSessionStore.clear();
+  beforeEach(async () => {
+    await qqLoginSessionStore.clear();
     mockUCommon.mockReset();
     mockUCommon.mockResolvedValue({
       data: {
@@ -27,11 +27,11 @@ describe('QQ session playback credentials', () => {
     });
   });
 
-  afterAll(() => qqLoginSessionStore.clear());
+  afterAll(async () => qqLoginSessionStore.clear());
 
   it('uses the session UIN for playback without replacing the default configuration', async () => {
-    const pending = qqLoginSessionStore.create({ qrsig: 'fixture', ptqrtoken: 42 });
-    qqLoginSessionStore.confirm(
+    const pending = await qqLoginSessionStore.create({ qrsig: 'fixture', ptqrtoken: 42 });
+    await qqLoginSessionStore.confirm(
       pending.sessionId,
       { qqUin: '987654', cookie: 'uin=o987654; qm_keyst=fixture-secret' },
       { userId: '987654' },

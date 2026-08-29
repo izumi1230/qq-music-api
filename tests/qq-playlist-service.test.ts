@@ -20,10 +20,10 @@ describe('QQPlaylistService', () => {
   let service: QQPlaylistService;
   let sessionId: string;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     store = new QQLoginSessionStore();
-    const pending = store.create({ qrsig: 'fixture', ptqrtoken: 42 });
-    store.confirm(
+    const pending = await store.create({ qrsig: 'fixture', ptqrtoken: 42 });
+    await store.confirm(
       pending.sessionId,
       { qqUin: '123456', cookie: 'uin=o123456; qm_keyst=fixture-secret' },
       { userId: '123456', nickname: 'QQ User' },
@@ -34,7 +34,7 @@ describe('QQPlaylistService', () => {
     mockedSongListDetail.mockReset();
   });
 
-  afterEach(() => store.clear());
+  afterEach(async () => store.clear());
 
   it('normalizes private QQ playlists with provider-qualified identities', async () => {
     mockedRequest.mockResolvedValueOnce({

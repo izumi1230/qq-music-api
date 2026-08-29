@@ -5,8 +5,8 @@ import { qqLoginSessionStore } from '../src/services/qqLogin/QQLoginSessionStore
 const server = app.callback();
 
 describe('QQ login session routes', () => {
-  beforeEach(() => qqLoginSessionStore.clear());
-  afterAll(() => qqLoginSessionStore.clear());
+  beforeEach(async () => qqLoginSessionStore.clear());
+  afterAll(async () => qqLoginSessionStore.clear());
 
   it.each([
     '/qq/login/check?sessionId=invalid',
@@ -21,11 +21,11 @@ describe('QQ login session routes', () => {
   });
 
   it('returns only a public account profile for a confirmed session', async () => {
-    const pending = qqLoginSessionStore.create({
+    const pending = await qqLoginSessionStore.create({
       qrsig: 'fixture-qrsig',
       ptqrtoken: 42,
     });
-    qqLoginSessionStore.confirm(
+    await qqLoginSessionStore.confirm(
       pending.sessionId,
       {
         qqUin: '123456',
@@ -38,10 +38,8 @@ describe('QQ login session routes', () => {
       },
     );
 
-    const [account, status] = await Promise.all([
-      request(server).get(`/qq/account?sessionId=${pending.sessionId}`),
-      request(server).get(`/qq/login/check?sessionId=${pending.sessionId}`),
-    ]);
+    const status = await request(server).get(`/qq/login/check?sessionId=${pending.sessionId}`);
+    const account = await request(server).get(`/qq/account?sessionId=${pending.sessionId}`);
 
     expect(account.status).toBe(200);
     expect(account.body).toEqual({
@@ -68,11 +66,11 @@ describe('QQ login session routes', () => {
   });
 
   it('logs out and removes the server-side session', async () => {
-    const pending = qqLoginSessionStore.create({
+    const pending = await qqLoginSessionStore.create({
       qrsig: 'fixture-qrsig',
       ptqrtoken: 42,
     });
-    qqLoginSessionStore.confirm(
+    await qqLoginSessionStore.confirm(
       pending.sessionId,
       { qqUin: '123456', cookie: 'uin=o123456; qm_keyst=fixture-secret' },
       { userId: '123456' },
@@ -84,6 +82,6 @@ describe('QQ login session routes', () => {
     expect(logout.status).toBe(200);
     expect(logout.body).toEqual({ status: 'logged_out' });
     expect(account.status).toBe(401);
-    expect(qqLoginSessionStore.get(pending.sessionId)).toBeNull();
+    expect(await qqLoginSessionStore.get(pending.sessionId)).toBeNull();
   });
 });

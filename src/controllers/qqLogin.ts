@@ -27,7 +27,7 @@ export async function checkQQLoginQr(ctx: Context): Promise<void> {
 
 export async function logoutQQ(ctx: Context): Promise<void> {
   try {
-    qqLoginService.logout(readQQSessionId(ctx));
+    await qqLoginService.logout(readQQSessionId(ctx));
     ctx.body = { status: 'logged_out' };
   } catch (error) {
     writeLoginError(ctx, error);
@@ -37,8 +37,8 @@ export async function logoutQQ(ctx: Context): Promise<void> {
 export async function getQQAccount(ctx: Context): Promise<void> {
   const sessionId = readQQSessionId(ctx);
   try {
-    qqLoginService.requireSession(sessionId);
-    const profile = qqAccountService.getAccount(sessionId);
+    await qqLoginService.requireSession(sessionId);
+    const profile = await qqAccountService.getAccount(sessionId);
     if (!profile) throw new QQLoginSessionError('QQ login session is not confirmed');
     ctx.body = { provider: 'qq', status: 'confirmed', profile };
   } catch (error) {

@@ -19,7 +19,7 @@ export function createQQSessionCredentialsMiddleware(
 ) {
   return async (ctx: Context, next: Next) => {
     const sessionId = readQQSessionId(ctx);
-    const credentials = sessionId ? store.getCredentials(sessionId) : null;
+    const credentials = sessionId ? await store.getCredentials(sessionId) : null;
     if (!credentials) {
       await next();
       return;

@@ -54,4 +54,36 @@ describe('QQLoginProtocolService', () => {
       expect.objectContaining({ status: expected }),
     );
   });
+
+  it('follows the QQ login redirect chain while retaining its session cookies', async () => {
+    mockedRequest
+      .mockResolvedValueOnce({
+        data: "ptuiCB('0','0','https://login.example.test/check_sig','0','ok','')",
+        headers: {},
+      } as any)
+      .mockResolvedValueOnce({
+        data: '',
+        headers: {
+          'set-cookie': ['p_skey=session-key; Path=/', 'uin=o123456; Path=/'],
+          location: 'https://graph.qq.com/oauth2.0/login_jump',
+        },
+      } as any)
+      .mockResolvedValueOnce({ data: '', headers: {} } as any)
+      .mockResolvedValueOnce({
+        data: '',
+        headers: { location: 'https://y.qq.com/portal/wx_redirect.html?code=authorization-code' },
+      } as any)
+      .mockResolvedValueOnce({ data: '', headers: {} } as any);
+
+    await expect(service.checkQRCode({ qrsig: 'fixture', ptqrtoken: 123 })).resolves.toEqual({
+      status: 'confirmed',
+      credentials: expect.objectContaining({ qqUin: '123456' }),
+    });
+
+    expect(mockedRequest.mock.calls[2][2]).toEqual(
+      expect.objectContaining({
+        headers: expect.objectContaining({ Cookie: 'p_skey=session-key; uin=o123456' }),
+      }),
+    );
+  });
 });

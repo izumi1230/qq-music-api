@@ -6,8 +6,8 @@ import type { QQAccountProfile, QQSessionCredentials } from './types';
 export class QQAccountService {
   constructor(private readonly store: QQLoginSessionStore = qqLoginSessionStore) {}
 
-  getAccount(sessionId: string): QQAccountProfile | null {
-    const session = this.store.get(sessionId);
+  async getAccount(sessionId: string): Promise<QQAccountProfile | null> {
+    const session = await this.store.get(sessionId);
     return session?.status === 'confirmed' && session.profile ? { ...session.profile } : null;
   }
 

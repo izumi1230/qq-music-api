@@ -1,4 +1,5 @@
 import type { AxiosResponse } from 'axios';
+import { logger } from '../../util/logger';
 import { normalizeQQUin } from '../../util/qqCredentials';
 import request from '../../util/request';
 import type { QQLoginQrState, QQLoginStatus, QQSessionCredentials } from './types';
@@ -51,6 +52,16 @@ export class QQLoginProtocolService {
       headers: { Cookie: `qrsig=${qrState.qrsig}` },
     });
     const callback = parsePtuiCallback(response.data);
+    const code = callback.code || 'other';
+    const hasRedirect = Boolean(callback.redirectUrl);
+    logger.info(`[QQ QR DEBUG] ptqrlogin result: code=${code} hasRedirect=${hasRedirect}`, {
+      httpStatus: response.status,
+      code,
+      callbackParsed: callback.parsed,
+      hasRedirect,
+      setCookieNames: readSetCookies(response).map(cookieName).filter(Boolean),
+      polledAt: new Date().toISOString(),
+    });
 
     if (callback.code === '66') return { status: 'waiting' };
     if (callback.code === '67') return { status: 'scanned' };
@@ -69,13 +80,7 @@ export class QQLoginProtocolService {
     checkSignatureUrl: string,
     jar: CookieJar,
   ): Promise<QQSessionCredentials> {
-    const signatureResponse = await this.sensitiveRequest<string>(checkSignatureUrl, 'get', {
-      responseType: 'text',
-      maxRedirects: 0,
-      validateStatus: (status) => status >= 200 && status < 400,
-      headers: { Cookie: jar.header() },
-    });
-    jar.addHeaders(readSetCookies(signatureResponse));
+    await this.followLoginRedirects(checkSignatureUrl, jar);
     const pSkey = jar.get('p_skey');
     if (!pSkey) throw new Error('QQ login signature response was incomplete');
 
@@ -141,6 +146,30 @@ export class QQLoginProtocolService {
     return { cookie: jar.header(), qqUin };
   }
 
+  /**
+   * QQ's successful QR-login callback redirects through multiple domains.
+   * Axios cannot retain this session's private cookie jar across those hops,
+   * so follow them explicitly and capture every Set-Cookie header.
+   */
+  private async followLoginRedirects(initialUrl: string, jar: CookieJar): Promise<void> {
+    let nextUrl = initialUrl;
+    for (let hop = 0; hop < 5; hop += 1) {
+      const response = await this.sensitiveRequest<string>(nextUrl, 'get', {
+        responseType: 'text',
+        maxRedirects: 0,
+        validateStatus: (status) => status >= 200 && status < 400,
+        headers: { Cookie: jar.header() },
+      });
+      jar.addHeaders(readSetCookies(response));
+
+      const location =
+        typeof response.headers.location === 'string' ? response.headers.location : '';
+      if (!location) return;
+      nextUrl = new URL(location, nextUrl).toString();
+    }
+    throw new Error('QQ login redirect chain exceeded the allowed limit');
+  }
+
   private sensitiveRequest<T>(
     url: string,
     method: string,
@@ -191,6 +220,12 @@ function cookiePair(value: string): string {
   return value.split(';', 1)[0].trim();
 }
 
+function cookieName(value: string): string {
+  const pair = cookiePair(value);
+  const separator = pair.indexOf('=');
+  return separator > 0 ? pair.slice(0, separator) : '';
+}
+
 function hash33(value: string): number {
   let result = 0;
   for (const character of value) result += (result << 5) + character.charCodeAt(0);
@@ -213,11 +248,15 @@ function randomGuid(): string {
     .toUpperCase();
 }
 
-function parsePtuiCallback(value: string): { code: string; redirectUrl?: string } {
+function parsePtuiCallback(value: string): { code: string; parsed: boolean; redirectUrl?: string } {
   const match = value.match(/ptuiCB\((.*)\)/);
-  if (!match) return { code: '' };
+  if (!match) return { code: '', parsed: false };
   const fields = [...match[1].matchAll(/'([^']*)'/g)].map((item) => item[1]);
-  return { code: fields[0] || '', ...(fields[2] ? { redirectUrl: fields[2] } : {}) };
+  return {
+    code: fields[0] || '',
+    parsed: fields.length > 0,
+    ...(fields[2] ? { redirectUrl: fields[2] } : {}),
+  };
 }
 
 export const qqLoginProtocolService = new QQLoginProtocolService();

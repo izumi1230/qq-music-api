@@ -1,4 +1,7 @@
-import { QQLoginSessionStore } from '../src/services/qqLogin/QQLoginSessionStore';
+import {
+  InMemoryQQLoginSessionBackend,
+  QQLoginSessionStore,
+} from '../src/services/qqLogin/QQLoginSessionStore';
 import { summarizeValue } from '../src/util/observability';
 
 describe('QQLoginSessionStore', () => {
@@ -10,9 +13,9 @@ describe('QQLoginSessionStore', () => {
     store = new QQLoginSessionStore(() => now, 100, 1_000);
   });
 
-  it('creates an unpredictable opaque session without exposing QR secrets', () => {
-    const first = store.create({ qrsig: 'qr-secret', ptqrtoken: 123 });
-    const second = store.create({ qrsig: 'other-secret', ptqrtoken: 456 });
+  it('creates an unpredictable opaque session without exposing QR secrets', async () => {
+    const first = await store.create({ qrsig: 'qr-secret', ptqrtoken: 123 });
+    const second = await store.create({ qrsig: 'other-secret', ptqrtoken: 456 });
 
     expect(first.sessionId).not.toBe(second.sessionId);
     expect(first.sessionId).toHaveLength(43);
@@ -28,15 +31,15 @@ describe('QQLoginSessionStore', () => {
     expect(JSON.stringify(first)).not.toContain('ptqrtoken');
   });
 
-  it('stores credentials only in the private record and extends a confirmed session', () => {
-    const pending = store.create({ qrsig: 'qr-secret', ptqrtoken: 123 });
-    store.confirm(
+  it('stores credentials only in the private record and extends a confirmed session', async () => {
+    const pending = await store.create({ qrsig: 'qr-secret', ptqrtoken: 123 });
+    await store.confirm(
       pending.sessionId,
       { qqUin: '123456', cookie: 'uin=o123456; qm_keyst=secret' },
       { userId: '123456', nickname: 'Tester' },
     );
 
-    const publicSession = store.getPublic(pending.sessionId);
+    const publicSession = await store.getPublic(pending.sessionId);
     expect(publicSession).toEqual(
       expect.objectContaining({
         status: 'confirmed',
@@ -45,27 +48,43 @@ describe('QQLoginSessionStore', () => {
       }),
     );
     expect(JSON.stringify(publicSession)).not.toContain('qm_keyst');
-    expect(store.getCredentials(pending.sessionId)?.cookie).toContain('qm_keyst=secret');
+    expect((await store.getCredentials(pending.sessionId))?.cookie).toContain('qm_keyst=secret');
   });
 
-  it('expires and wipes sensitive credentials', () => {
-    const pending = store.create({ qrsig: 'qr-secret', ptqrtoken: 123 });
+  it('expires and wipes sensitive credentials', async () => {
+    const pending = await store.create({ qrsig: 'qr-secret', ptqrtoken: 123 });
     now = 1_101;
 
-    expect(store.getPublic(pending.sessionId)?.status).toBe('expired');
-    expect(store.getCredentials(pending.sessionId)).toBeNull();
+    expect((await store.getPublic(pending.sessionId))?.status).toBe('expired');
+    expect(await store.getCredentials(pending.sessionId)).toBeNull();
   });
 
-  it('deletes all sensitive state on logout', () => {
-    const pending = store.create({ qrsig: 'qr-secret', ptqrtoken: 123 });
-    store.confirm(
+  it('deletes all sensitive state on logout', async () => {
+    const pending = await store.create({ qrsig: 'qr-secret', ptqrtoken: 123 });
+    await store.confirm(
       pending.sessionId,
       { qqUin: '123456', cookie: 'uin=o123456; qm_keyst=secret' },
       { userId: '123456' },
     );
 
-    expect(store.delete(pending.sessionId)).toBe(true);
-    expect(store.get(pending.sessionId)).toBeNull();
+    expect(await store.delete(pending.sessionId)).toBe(true);
+    expect(await store.get(pending.sessionId)).toBeNull();
+  });
+
+  it('shares create and update state across store instances', async () => {
+    const backend = new InMemoryQQLoginSessionBackend();
+    const firstStore = new QQLoginSessionStore(() => now, 100, 1_000, backend);
+    const secondStore = new QQLoginSessionStore(() => now, 100, 1_000, backend);
+    const pending = await firstStore.create({ qrsig: 'qr-secret', ptqrtoken: 123 });
+
+    expect(await secondStore.getPublic(pending.sessionId)).toEqual(
+      expect.objectContaining({ status: 'waiting' }),
+    );
+    await secondStore.updateStatus(pending.sessionId, 'scanned');
+
+    expect(await firstStore.getPublic(pending.sessionId)).toEqual(
+      expect.objectContaining({ status: 'scanned' }),
+    );
   });
 
   it('redacts login material from structured logs', () => {
