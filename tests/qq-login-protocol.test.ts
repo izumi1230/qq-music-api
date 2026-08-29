@@ -64,7 +64,11 @@ describe('QQLoginProtocolService', () => {
       .mockResolvedValueOnce({
         data: '',
         headers: {
-          'set-cookie': ['p_skey=session-key; Path=/', 'uin=o123456; Path=/'],
+          'set-cookie': [
+            'p_skey=session-key; Path=/; Domain=web2.qq.com',
+            'uin=o123456; Path=/; Domain=qq.com',
+            'p_skey=; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/; Domain=qq.com',
+          ],
           location: 'https://graph.qq.com/oauth2.0/login_jump',
         },
       } as any)

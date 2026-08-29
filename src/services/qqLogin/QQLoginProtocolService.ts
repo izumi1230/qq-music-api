@@ -193,7 +193,6 @@ class CookieJar {
       const name = pair.slice(0, separator);
       const value = pair.slice(separator + 1);
       if (value) this.values.set(name, value);
-      else this.values.delete(name);
     }
   }
 
