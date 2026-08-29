@@ -92,6 +92,12 @@ export const apiExplorerBaseRoutes: ApiExplorerBaseRoute[] = [
     routePath: '/qq/playlist/:id',
     category: 'User',
   },
+  {
+    name: 'getQQPrivatePlaylistTracks',
+    method: 'GET',
+    routePath: '/qq/playlist/:id/tracks',
+    category: 'User',
+  },
   { name: 'getDownloadQQMusic', method: 'GET', routePath: '/downloadQQMusic', category: 'Song' },
   { name: 'getHotkey', method: 'GET', routePath: '/getHotkey', category: 'Search' },
   {
@@ -285,6 +291,17 @@ export const apiExplorerOverrides: Record<string, Partial<ApiExplorerEndpoint>> 
   },
   getQQPrivatePlaylistDetail: {
     description: 'Get a private QQ Music playlist using a server-side login session.',
+    queryParams: [
+      {
+        key: 'sessionId',
+        label: 'Session ID',
+        required: true,
+      },
+    ],
+  },
+  getQQPrivatePlaylistTracks: {
+    description:
+      'Get normalized tracks for a private QQ Music playlist using a server-side login session.',
     queryParams: [
       {
         key: 'sessionId',

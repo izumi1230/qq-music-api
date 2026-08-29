@@ -15,6 +15,7 @@ router.post('/qq/logout', context.logoutQQ);
 router.get('/qq/account', context.getQQAccount);
 router.get('/qq/playlists', context.getQQPrivatePlaylists);
 router.get('/qq/playlist/:id', context.getQQPrivatePlaylistDetail);
+router.get('/qq/playlist/:id/tracks', context.getQQPrivatePlaylistTracks);
 
 // downloadQQMusic
 router.get('/downloadQQMusic', context.getDownloadQQMusic);

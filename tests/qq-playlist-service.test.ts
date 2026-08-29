@@ -63,6 +63,7 @@ describe('QQPlaylistService', () => {
         name: 'My Playlist',
         coverUrl: 'https://example.test/cover.jpg',
         trackIds: [],
+        trackCount: 0,
       },
     ]);
   });
@@ -72,12 +73,14 @@ describe('QQPlaylistService', () => {
       status: 200,
       body: {
         response: {
+          code: 0,
+          subcode: 0,
           cdlist: [
             {
               disstid: '789',
               dissname: 'My Playlist',
               desc: 'Description',
-              songlist: [{ songmid: 'song-a' }, { mid: 'song-b' }],
+              songlist: [{ mid: 'song-a' }, { mid: 'song-b' }],
             },
           ],
         },
@@ -91,8 +94,58 @@ describe('QQPlaylistService', () => {
         sourceId: '789',
         ownerId: '123456',
         trackIds: ['qq:song-a', 'qq:song-b'],
+        trackCount: 2,
       }),
     );
+  });
+
+  it('returns normalized song metadata while skipping incomplete entries', async () => {
+    mockedSongListDetail.mockResolvedValueOnce({
+      status: 200,
+      body: {
+        response: {
+          code: 0,
+          subcode: 0,
+          cdlist: [
+            {
+              disstid: '789',
+              dissname: 'My Playlist',
+              songlist: [
+                {
+                  mid: 'song-a',
+                  name: 'Song A',
+                  singer: [{ name: 'Artist A' }, { name: 'Artist B' }],
+                  album: { name: 'Album A', mid: 'album-a' },
+                  interval: 180,
+                },
+                { mid: 'broken-song' },
+              ],
+            },
+          ],
+        },
+      },
+    });
+
+    await expect(service.getPlaylistTracks(sessionId, '789')).resolves.toEqual({
+      playlist: expect.objectContaining({
+        sourceId: '789',
+        trackIds: ['qq:song-a', 'qq:broken-song'],
+      }),
+      tracks: [
+        {
+          id: 'qq:song-a',
+          source: 'qq',
+          sourceId: 'song-a',
+          title: 'Song A',
+          artist: 'Artist A / Artist B',
+          artists: ['Artist A', 'Artist B'],
+          album: 'Album A',
+          albumId: 'album-a',
+          duration: 180,
+        },
+      ],
+      failedTrackIds: ['broken-song'],
+    });
   });
 
   it('rejects an invalid session before calling QQ Music', async () => {

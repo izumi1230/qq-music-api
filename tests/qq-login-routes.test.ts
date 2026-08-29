@@ -13,6 +13,7 @@ describe('QQ login session routes', () => {
     '/qq/account?sessionId=invalid',
     '/qq/playlists?sessionId=invalid',
     '/qq/playlist/123?sessionId=invalid',
+    '/qq/playlist/123/tracks?sessionId=invalid',
   ])('returns 401 for an invalid session: %s', async (path) => {
     const response = await request(server).get(path);
     expect(response.status).toBe(401);

@@ -5,6 +5,8 @@ import { QQLoginSessionError } from '../qqLogin/QQLoginService';
 import { type QQLoginSessionStore, qqLoginSessionStore } from '../qqLogin/QQLoginSessionStore';
 import songListDetail from '../songLists/songListDetail';
 
+const QQ_PLAYLIST_DEBUG_ENABLED = process.env.QQ_PLAYLIST_DEBUG === '1';
+
 export interface QQPrivatePlaylist {
   id: string;
   source: 'qq';
@@ -14,6 +16,26 @@ export interface QQPrivatePlaylist {
   coverUrl?: string;
   description?: string;
   trackIds: string[];
+  trackCount: number;
+}
+
+export interface QQPrivatePlaylistTrack {
+  id: string;
+  source: 'qq';
+  sourceId: string;
+  title: string;
+  artist: string;
+  artists: string[];
+  album?: string;
+  albumId?: string;
+  coverUrl?: string;
+  duration?: number;
+}
+
+export interface QQPrivatePlaylistTracks {
+  playlist: QQPrivatePlaylist;
+  tracks: QQPrivatePlaylistTrack[];
+  failedTrackIds: string[];
 }
 
 export class QQPlaylistService {
@@ -34,7 +56,9 @@ export class QQPlaylistService {
           },
           'u',
         );
-        return extractPlaylistItems(response.data).map((item) => normalizePlaylist(item, ownerId));
+        return extractPlaylistItems(response.data).map((item) =>
+          normalizePlaylistSummary(item, ownerId),
+        );
       } catch {
         throw new Error('Failed to fetch QQ Music private playlists');
       }
@@ -42,6 +66,25 @@ export class QQPlaylistService {
   }
 
   async getPlaylistDetail(sessionId: string, sourceId: string): Promise<QQPrivatePlaylist> {
+    const { playlist } = await this.fetchPlaylist(sessionId, sourceId);
+    return playlist;
+  }
+
+  async getPlaylistTracks(sessionId: string, sourceId: string): Promise<QQPrivatePlaylistTracks> {
+    const { detail, playlist } = await this.fetchPlaylist(sessionId, sourceId);
+    const tracks = requiredArray(detail.songlist, 'songlist');
+    const failedTrackIds: string[] = [];
+    const normalizedTracks = tracks.flatMap((track) => {
+      const normalized = normalizeTrack(asRecord(track));
+      if (normalized) return [normalized];
+      const candidateId = optionalString(asRecord(track)?.mid);
+      if (candidateId) failedTrackIds.push(candidateId);
+      return [];
+    });
+    return { playlist, tracks: normalizedTracks, failedTrackIds };
+  }
+
+  private async fetchPlaylist(sessionId: string, sourceId: string) {
     const { credentials, ownerId } = await this.requireCredentials(sessionId);
     if (!sourceId.trim()) throw new Error('QQ Music playlist id is required');
 
@@ -53,10 +96,21 @@ export class QQPlaylistService {
       if (result.status !== 200 || !('response' in result.body) || !result.body.response) {
         throw new Error('Failed to fetch QQ Music private playlist');
       }
-      const payload = result.body.response as Record<string, unknown>;
+      const payload = result.body.response;
+      logPlaylistUpstreamResponse(payload);
+      if (!isRecord(payload)) {
+        throw new Error('QQ Music playlist upstream returned a non-object response');
+      }
+      const code = numberValue(payload.code);
+      const subcode = numberValue(payload.subcode);
+      if (code !== 0 || (subcode !== undefined && subcode !== 0)) {
+        throw new Error(
+          `QQ Music playlist upstream rejected the request (code=${code ?? 'missing'}, subcode=${subcode ?? 'missing'})`,
+        );
+      }
       const detail = extractPlaylistDetail(payload);
       if (!detail) throw new Error('QQ Music playlist was not found');
-      return normalizePlaylist(detail, ownerId, sourceId);
+      return { detail, playlist: normalizePlaylist(detail, ownerId, sourceId) };
     });
   }
 
@@ -100,10 +154,25 @@ function extractPlaylistItems(payload: UnknownRecord): UnknownRecord[] {
 function extractPlaylistDetail(payload: UnknownRecord): UnknownRecord | null {
   const cdlist = payload.cdlist;
   if (Array.isArray(cdlist) && isRecord(cdlist[0])) return cdlist[0];
-  const data = asRecord(payload.data);
-  const nestedCdlist = data?.cdlist;
-  if (Array.isArray(nestedCdlist) && isRecord(nestedCdlist[0])) return nestedCdlist[0];
-  return isRecord(data) ? data : null;
+  return null;
+}
+
+function normalizePlaylistSummary(item: UnknownRecord, ownerId: string): QQPrivatePlaylist {
+  const sourceId = optionalString(item.dissid);
+  const name = optionalString(item.dissname);
+  if (!sourceId || !name) {
+    throw new Error('QQ Music playlist summary is missing dissid or dissname');
+  }
+  return {
+    id: `qq:${sourceId}`,
+    source: 'qq',
+    sourceId,
+    ownerId,
+    name,
+    ...(optionalString(item.logo) ? { coverUrl: optionalString(item.logo) } : {}),
+    trackIds: [],
+    trackCount: 0,
+  };
 }
 
 function normalizePlaylist(
@@ -111,18 +180,23 @@ function normalizePlaylist(
   fallbackOwnerId: string,
   fallbackSourceId = '',
 ): QQPrivatePlaylist {
-  const creator = asRecord(item.creator);
-  const sourceId = stringValue(
-    item.dissid ?? item.disstid ?? item.tid ?? item.dirid ?? item.id ?? fallbackSourceId,
-  );
-  if (!sourceId) throw new Error('QQ Music playlist response did not include an id');
-  const ownerId =
-    stringValue(creator?.uin ?? item.uin ?? item.ownerid ?? item.ownerId) || fallbackOwnerId;
-  const tracks = arrayValue(item.songlist ?? item.songList ?? item.tracks);
+  const sourceId = optionalString(item.disstid);
+  const name = optionalString(item.dissname);
+  if (!sourceId || !name) {
+    throw new Error('QQ Music playlist response is missing disstid or dissname');
+  }
+  if (fallbackSourceId && sourceId !== fallbackSourceId) {
+    throw new Error(
+      `QQ Music playlist id mismatch (requested=${fallbackSourceId}, received=${sourceId})`,
+    );
+  }
+  // The profile endpoint returns playlist summaries without songlist; the
+  // detail endpoint is responsible for providing this exact field.
+  const tracks = arrayValue(item.songlist);
   const trackIds = tracks
     .map((track) => {
       const record = asRecord(track);
-      const sourceTrackId = stringValue(record?.songmid ?? record?.mid ?? record?.songMid);
+      const sourceTrackId = optionalString(record?.mid);
       return sourceTrackId ? `qq:${sourceTrackId}` : '';
     })
     .filter(Boolean);
@@ -131,15 +205,36 @@ function normalizePlaylist(
     id: `qq:${sourceId}`,
     source: 'qq',
     sourceId,
-    ownerId,
-    name: stringValue(item.dissname ?? item.title ?? item.name) || '未命名 QQ 音乐歌单',
-    ...(optionalString(item.logo ?? item.picurl ?? item.imgurl ?? item.coverUrl)
-      ? { coverUrl: optionalString(item.logo ?? item.picurl ?? item.imgurl ?? item.coverUrl) }
-      : {}),
-    ...(optionalString(item.desc ?? item.description ?? item.introduction)
-      ? { description: optionalString(item.desc ?? item.description ?? item.introduction) }
-      : {}),
+    ownerId: fallbackOwnerId,
+    name,
+    ...(optionalString(item.logo) ? { coverUrl: optionalString(item.logo) } : {}),
+    ...(optionalString(item.desc) ? { description: optionalString(item.desc) } : {}),
     trackIds,
+    trackCount: trackIds.length,
+  };
+}
+
+function normalizeTrack(item: UnknownRecord | undefined): QQPrivatePlaylistTrack | null {
+  if (!item) return null;
+  const sourceId = optionalString(item.mid);
+  const title = optionalString(item.name);
+  if (!sourceId || !title) return null;
+  if (!Array.isArray(item.singer)) return null;
+  const singers = item.singer
+    .map((singer) => optionalString(asRecord(singer)?.name))
+    .filter((name): name is string => Boolean(name));
+  const album = asRecord(item.album);
+  const duration = numberValue(item.interval);
+  return {
+    id: `qq:${sourceId}`,
+    source: 'qq',
+    sourceId,
+    title,
+    artist: singers.join(' / ') || '未知艺术家',
+    artists: singers,
+    ...(optionalString(album?.name) ? { album: optionalString(album?.name) } : {}),
+    ...(optionalString(album?.mid) ? { albumId: optionalString(album?.mid) } : {}),
+    ...(duration !== undefined ? { duration } : {}),
   };
 }
 
@@ -155,13 +250,59 @@ function arrayValue(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
 }
 
-function stringValue(value: unknown): string {
-  return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+function requiredArray(value: unknown, field: string): unknown[] {
+  if (!Array.isArray(value)) throw new Error(`QQ Music playlist response is missing ${field}`);
+  return value;
 }
 
 function optionalString(value: unknown): string | undefined {
-  const result = stringValue(value).trim();
+  const result = (
+    typeof value === 'string' || typeof value === 'number' ? String(value) : ''
+  ).trim();
   return result || undefined;
+}
+
+function numberValue(value: unknown): number | undefined {
+  const number = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(number) ? number : undefined;
+}
+
+function logPlaylistUpstreamResponse(payload: unknown): void {
+  if (!QQ_PLAYLIST_DEBUG_ENABLED) return;
+
+  const record = asRecord(payload);
+  const detail = Array.isArray(record?.cdlist) ? asRecord(record.cdlist[0]) : undefined;
+  const songs = Array.isArray(detail?.songlist) ? detail.songlist : undefined;
+  const song = songs ? asRecord(songs[0]) : undefined;
+  const album = asRecord(song?.album);
+
+  // Deliberately logs only response shape and public music metadata; never
+  // session IDs, cookies, authorization headers, or other login credentials.
+  console.info('[QQ PLAYLIST DEBUG] upstream runtime response', {
+    responseType: payload === null ? 'null' : Array.isArray(payload) ? 'array' : typeof payload,
+    topLevelFields: record ? Object.keys(record) : [],
+    code: record?.code,
+    subcode: record?.subcode,
+    message: record?.message,
+    playlistField: detail ? 'cdlist[0]' : undefined,
+    playlistFields: detail ? Object.keys(detail) : [],
+    songListField: songs ? 'cdlist[0].songlist' : undefined,
+    songCount: songs?.length,
+    songFields: song ? Object.keys(song) : [],
+    song: song
+      ? {
+          id: song.mid,
+          title: song.name,
+          artist: Array.isArray(song.singer)
+            ? song.singer.map((singer) => asRecord(singer)?.name)
+            : undefined,
+          album: album?.name,
+          albumId: album?.mid,
+          duration: song.interval,
+          cover: undefined,
+        }
+      : undefined,
+  });
 }
 
 export const qqPlaylistService = new QQPlaylistService();

@@ -22,6 +22,16 @@ export async function getQQPrivatePlaylistDetail(ctx: Context): Promise<void> {
   }
 }
 
+export async function getQQPrivatePlaylistTracks(ctx: Context): Promise<void> {
+  try {
+    const sourceId = String((ctx.params as Record<string, unknown>).id || '');
+    const detail = await qqPlaylistService.getPlaylistTracks(readQQSessionId(ctx), sourceId);
+    ctx.body = { source: 'qq', ...detail };
+  } catch (error) {
+    writePlaylistError(ctx, error);
+  }
+}
+
 function writePlaylistError(ctx: Context, error: unknown): void {
   if (error instanceof QQLoginSessionError) {
     ctx.status = error.statusCode;
