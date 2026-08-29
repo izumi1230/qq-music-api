@@ -14,10 +14,14 @@ export async function createQQLoginQr(ctx: Context): Promise<void> {
 
 export async function checkQQLoginQr(ctx: Context): Promise<void> {
   try {
-    const session = await qqLoginService.checkQRCode(readQQSessionId(ctx));
+    const sessionId = readQQSessionId(ctx);
+    const session = await qqLoginService.checkQRCode(sessionId);
+    const failureCode =
+      session.status === 'failed' ? await qqLoginService.getFailureCode(sessionId) : undefined;
     ctx.body = {
       status: session.status,
       ...(session.profile ? { profile: session.profile } : {}),
+      ...(failureCode ? { failureCode } : {}),
       expiresAt: session.expiresAt,
     };
   } catch (error) {

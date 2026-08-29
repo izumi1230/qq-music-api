@@ -53,14 +53,15 @@ export class QQLoginService {
       return this.requirePublicSession(sessionId);
     }
     if (!session.qrState) {
-      await this.store.updateStatus(sessionId, 'failed', 'QR login state is missing');
+      await this.store.updateStatus(sessionId, 'failed', 'missing_qr_state');
       return this.requirePublicSession(sessionId);
     }
 
     try {
       const result = await this.protocol.checkQRCode(session.qrState);
       if (result.status !== 'confirmed') {
-        const updated = await this.store.updateStatus(sessionId, result.status, result.message);
+        const failureCode = result.status === 'failed' ? 'qq_rejected' : undefined;
+        const updated = await this.store.updateStatus(sessionId, result.status, failureCode);
         logger.info('[QQ QR DEBUG] polling session updated:', {
           sessionRef,
           sessionStatus: updated?.status || result.status,
@@ -81,10 +82,12 @@ export class QQLoginService {
       return this.requirePublicSession(sessionId);
     } catch (error) {
       if (error instanceof QQLoginSessionError) throw error;
-      const failed = await this.store.updateStatus(sessionId, 'failed', 'QQ login failed');
+      const failureCode = getLoginFailureCode(error);
+      const failed = await this.store.updateStatus(sessionId, 'failed', failureCode);
       logger.info('[QQ QR DEBUG] polling session updated:', {
         sessionRef,
         sessionStatus: failed?.status || 'failed',
+        failureCode,
         polledAt,
       });
       return this.requirePublicSession(sessionId);
@@ -103,6 +106,11 @@ export class QQLoginService {
     return session;
   }
 
+  async getFailureCode(sessionId: string): Promise<string | undefined> {
+    const session = await this.store.get(sessionId);
+    return session?.status === 'failed' ? session.failureReason : undefined;
+  }
+
   private async requirePublicSession(sessionId: string): Promise<QQLoginSession> {
     const session = await this.store.getPublic(sessionId);
     if (!session) throw new QQLoginSessionError('QQ login session is invalid');
@@ -112,6 +120,17 @@ export class QQLoginService {
 
 function hashSessionId(sessionId: string): string {
   return createHash('sha256').update(sessionId).digest('hex').slice(0, 12);
+}
+
+function getLoginFailureCode(error: unknown): string {
+  if (!(error instanceof Error)) return 'login_exchange_failed';
+  if (error.message === 'QQ login signature response was incomplete') return 'missing_p_skey';
+  if (error.message === 'QQ login authorization response was incomplete')
+    return 'missing_authorization_code';
+  if (error.message === 'QQ login did not return a user identity') return 'missing_user_identity';
+  if (error.message === 'QQ login redirect chain exceeded the allowed limit')
+    return 'redirect_chain_limit';
+  return 'login_exchange_failed';
 }
 
 export const qqLoginService = new QQLoginService();

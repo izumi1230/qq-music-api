@@ -89,6 +89,7 @@ describe('QQLoginService', () => {
     const result = await service.checkQRCode(created.sessionId);
 
     expect(result.status).toBe('failed');
+    await expect(service.getFailureCode(created.sessionId)).resolves.toBe('login_exchange_failed');
     expect(JSON.stringify(result)).not.toContain('secret');
   });
 
